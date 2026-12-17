@@ -1,0 +1,4 @@
+tensorflow==2.22.*
+tf_keras==2.22.*
+pillow>=9.1
+numpy>=1.26
