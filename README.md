@@ -2,6 +2,7 @@
 
 [티처블 머신(Teachable Machine)](https://teachablemachine.withgoogle.com/)으로 학습시킨 이미지 모델을
 파이썬에서 불러와, 사진 속 과일이 **사과**인지 **오렌지**인지 맞혀 보는 수업 예제입니다.
+모델을 직접 짜지 않고, 티처블 머신 웹사이트에서 사진만 올려 학습시킨 모델을 그대로 가져다 씁니다.
 
 - `main37-1.py`: 사진 **한 장**을 분류합니다.
 - `main37-2.py`: 폴더 안의 사진을 **모두** 분류하고 마지막에 개수를 셉니다.
@@ -25,11 +26,30 @@ Apple_Orange_Classifier/
 ```
 
 `converted_keras.zip` 은 `converted_keras/` 폴더와 내용이 똑같은 압축 파일입니다(두 파일 모두 바이트 단위로 같습니다).
-프로그램은 압축을 푼 `converted_keras/` 폴더만 사용합니다.
+프로그램은 압축을 푼 `converted_keras/` 폴더만 사용하므로, 평소에는 압축을 풀 필요가 없습니다.
+
+### converted_keras 폴더의 파일이 없어졌을 때
+
+압축 파일 안에는 폴더 없이 `keras_model.h5` 와 `labels.txt` 두 파일만 들어 있습니다.
+그냥 풀면 저장소 맨 위에 파일 두 개가 흩어지므로, 반드시 **`converted_keras/` 폴더 안으로** 풀어야 합니다.
+저장소 폴더(`main37-1.py` 가 있는 곳)에서 다음 명령을 실행합니다. `converted_keras/` 폴더는 이미 있으며, 같은 이름의 파일은 덮어씁니다.
+
+```powershell
+# Windows PowerShell
+Expand-Archive converted_keras.zip -DestinationPath converted_keras -Force
+```
+
+```bash
+# macOS / Linux
+unzip -o converted_keras.zip -d converted_keras
+```
+
+푼 뒤 `converted_keras/keras_model.h5` 와 `converted_keras/labels.txt` 가 있으면 됩니다.
 
 ## 설치
 
-Python **3.10 ~ 3.13** 에서 동작합니다. (Python 3.13 + TensorFlow 2.22 로 확인했습니다.)
+Python **3.10 ~ 3.13** 에서 동작합니다. (Python 3.12 + TensorFlow 2.22 로 확인했습니다.)
+Windows(64비트), Linux, **Apple 칩(M1 이후) Mac** 에서 설치할 수 있습니다.
 TensorFlow 는 내려받는 양이 **약 400~600MB** 이고, 설치 후에는 2GB 안팎의 공간을 차지합니다.
 인터넷이 빠른 곳에서 설치해 주세요.
 
@@ -47,6 +67,19 @@ pip install -r requirements.txt
 PowerShell 에서 `activate` 가 막히면 `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` 를 한 번 실행한 뒤 다시 해 주세요.
 
 ### macOS / Linux
+
+> **인텔(Intel) 칩 Mac 은 설치할 수 없습니다.** TensorFlow 2.22 는 인텔 Mac(macOS x86_64)용 설치 파일을 내놓지 않아서
+> `pip install` 이 `No matching distribution found for tensorflow==2.22.*` 오류로 멈춥니다.
+> (화면 왼쪽 위 사과 모양 메뉴 → 이 Mac에 관하여 에서 "칩: Apple M…" 이면 설치할 수 있고, "프로세서: Intel…" 이면 안 됩니다.)
+> 인텔 Mac 에서는 Windows·Linux PC 나 Apple 칩 Mac 을 쓰거나, 웹 브라우저로 [Google Colab](https://colab.research.google.com/) 의
+> 새 노트를 열고 셀에 다음을 넣어 실행해 주세요.
+>
+> ```
+> !git clone https://github.com/tigerjk9/Apple_Orange_Classifier
+> %cd Apple_Orange_Classifier
+> !pip install -r requirements.txt
+> !python main37-2.py
+> ```
 
 ```bash
 cd Apple_Orange_Classifier
@@ -103,7 +136,7 @@ python main37-2.py 오렌지사진
 ```
 
 폴더 안의 `.jpg`, `.jpeg`, `.png` 파일을 (대문자 확장자 포함) 이름 순서대로 읽습니다.
-투명 배경 PNG 나 흑백 사진도 컬러(RGB)로 바꿔서 분류합니다.
+투명 배경 PNG 나 흑백 사진, 16비트 흑백 PNG 도 컬러(RGB)로 바꿔서 분류합니다.
 
 ## 왜 tf_keras 가 필요한가요?
 
@@ -130,7 +163,8 @@ Keras 2 를 담은 `tf_keras` 패키지를 쓰도록 합니다. `tf_keras` 는 T
 | --- | --- |
 | `필요한 패키지(tensorflow)가 설치되어 있지 않습니다.` | 가상환경을 켰는지 확인하고 `pip install -r requirements.txt` 를 실행합니다. `(PIL)` 이면 pillow 가 빠진 것입니다. |
 | `tf_keras 패키지가 없어서 티처블 머신 모델(Keras 2 형식)을 열 수 없습니다.` | 안내에 나온 `pip install "tf_keras==2.22.*"` 처럼 TensorFlow 와 같은 버전의 tf_keras 를 설치합니다. |
-| `모델 파일을 찾을 수 없습니다: …/converted_keras/keras_model.h5` | `converted_keras` 폴더에 `keras_model.h5` 와 `labels.txt` 가 있는지 확인합니다. 없으면 `converted_keras.zip` 을 같은 자리에 풉니다. |
+| `패키지를 불러오는 중 오류가 났습니다. 설치가 망가졌을 수 있습니다.` | 함께 나온 원래 오류를 확인하고 `pip install --force-reinstall -r requirements.txt` 로 다시 설치합니다. Windows 에서 `DLL load failed` 가 보이면 Microsoft Visual C++ 재배포 가능 패키지(x64, 최신)를 설치합니다. |
+| `모델 파일을 찾을 수 없습니다: …/converted_keras/keras_model.h5` | `converted_keras` 폴더에 `keras_model.h5` 와 `labels.txt` 가 있는지 확인합니다. 없으면 위 [converted_keras 폴더의 파일이 없어졌을 때](#converted_keras-폴더의-파일이-없어졌을-때) 처럼 압축 파일을 `converted_keras/` 폴더 **안으로** 풉니다. |
 | `모델 파일을 읽을 수 없습니다: …` | 파일이 손상되었거나 다른 형식입니다. 티처블 머신에서 **Tensorflow 탭 → Keras** 로 다시 받습니다. |
 | `모델이 구분하는 종류 수(2)와 labels.txt 의 이름 수(3)가 다릅니다.` | `keras_model.h5` 와 `labels.txt` 를 같은 다운로드에서 꺼낸 것으로 맞춥니다. |
 | `사진 파일을 찾을 수 없습니다: …` | 경로와 파일 이름(괄호, 띄어쓰기 포함)을 확인합니다. 띄어쓰기가 있으면 경로를 `"따옴표"` 로 감쌉니다. |
@@ -138,4 +172,4 @@ Keras 2 를 담은 `tf_keras` 패키지를 쓰도록 합니다. `tf_keras` 는 T
 | `사진 파일이 아니라 폴더입니다: …` | 폴더를 분류하려면 `main37-2.py` 를 씁니다. |
 | `사진 폴더를 찾을 수 없습니다: …` | 폴더 이름을 확인합니다. |
 | `폴더에 사진(jpg, jpeg, png)이 없습니다: …` | 폴더 안에 사진 파일을 넣습니다. |
-| `pip install` 중 `ERROR: No matching distribution found for tensorflow==2.22.*` | Python 버전이 3.10 ~ 3.13 인지 `python --version` 으로 확인합니다. |
+| `pip install` 중 `ERROR: No matching distribution found for tensorflow==2.22.*` | Python 버전이 3.10 ~ 3.13 인지 `python --version` 으로 확인합니다. 인텔 Mac 이면 위 설치 안내처럼 Colab 이나 다른 PC 를 씁니다. |

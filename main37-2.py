@@ -21,15 +21,45 @@ try:
     from PIL import Image, ImageOps, UnidentifiedImageError
     import numpy as np
 except ImportError as e:
-    sys.exit(f"필요한 패키지({e.name or e})가 설치되어 있지 않습니다.\n"
-             "가상환경을 켠 뒤 다음 명령으로 설치해 주세요.\n"
-             "    pip install -r requirements.txt")
+    # 패키지 자체가 없을 때(ModuleNotFoundError, 이름에 점이 없음)만 "설치 안 됨" 으로 안내합니다.
+    # 그 밖의 ImportError(TensorFlow 설치가 망가졌거나 DLL 을 못 읽는 경우)는 원래 오류를 함께 보여 줍니다.
+    if isinstance(e, ModuleNotFoundError) and e.name and "." not in e.name:
+        sys.exit(f"필요한 패키지({e.name})가 설치되어 있지 않습니다.\n"
+                 "가상환경을 켠 뒤 다음 명령으로 설치해 주세요.\n"
+                 "    pip install -r requirements.txt")
+    sys.exit(f"패키지를 불러오는 중 오류가 났습니다. 설치가 망가졌을 수 있습니다.\n"
+             f"    {type(e).__name__}: {e}\n"
+             "가상환경을 켠 뒤 다음 명령으로 다시 설치해 보세요.\n"
+             "    pip install --force-reinstall -r requirements.txt\n"
+             "Windows 에서 DLL 오류가 나면 'Microsoft Visual C++ 재배포 가능 패키지(x64, 최신)' 를 설치한 뒤 다시 실행해 주세요.")
 # tf_keras 가 없으면 TensorFlow 는 오류 없이 Keras 3 를 대신 불러오고, 모델을 읽을 때 알기 어려운 오류가 납니다.
 if str(getattr(tensorflow.keras, "__version__", "")).startswith("3"):
     tf_version = ".".join(tensorflow.__version__.split(".")[:2])
     sys.exit("tf_keras 패키지가 없어서 티처블 머신 모델(Keras 2 형식)을 열 수 없습니다.\n"
              "가상환경을 켠 뒤 다음 명령으로 설치해 주세요.\n"
              f'    pip install "tf_keras=={tf_version}.*"')
+
+
+def open_rgb(path):
+    """사진을 열어 색이 3개(RGB)이고 값이 0~255 인 그림으로 바꿉니다."""
+    image = Image.open(path)
+    # 16비트 흑백 사진은 값이 0~65535 라서 그대로 RGB 로 바꾸면 255 를 넘는 값이 모두 255 가 되어 거의 하얗게 됩니다.
+    if image.mode.startswith("I;16"):
+        # 범위가 0~65535 로 정해져 있으므로 같은 비율(1/257)로 줄여 원래 밝기를 그대로 지킵니다.
+        arr = np.asarray(image, dtype=np.float32) / 257
+    elif image.mode in ("I", "F"):
+        # 32비트 정수·실수 사진은 범위를 알 수 없어서, 0~255 를 벗어나면 가장 어두운 값~가장 밝은 값을 0~255 로 맞춥니다.
+        arr = np.nan_to_num(np.asarray(image, dtype=np.float32))
+        lo, hi = float(arr.min()), float(arr.max())
+        if lo < 0 or hi > 255:
+            arr = (arr - lo) * (255 / (hi - lo)) if hi > lo else np.zeros_like(arr)
+        elif image.mode == "F" and hi <= 1:
+            arr = arr * 255  # 0~1 로 저장된 실수 사진
+    else:
+        # 투명 배경 PNG(RGBA)나 흑백(L), 팔레트(P) 사진은 Pillow 가 알아서 RGB 로 바꿉니다.
+        return image.convert("RGB")
+    return Image.fromarray(np.clip(np.rint(arr), 0, 255).astype(np.uint8)).convert("RGB")
+
 
 # 경로는 이 파일이 있는 폴더를 기준으로 잡습니다. (어느 폴더에서 실행해도 동작)
 base_dir = Path(__file__).resolve().parent
@@ -56,7 +86,8 @@ if not img_dir.is_dir():
 
 def natural_key(path):
     # "사과 (2).jpg" 가 "사과 (10).jpg" 보다 먼저 오도록 숫자는 숫자로 비교합니다.
-    return [int(t) if t.isdigit() else t.lower() for t in re.split(r"(\d+)", path.name)]
+    # isdecimal(): '²', '①' 처럼 숫자 모양이지만 int() 로 바꿀 수 없는 글자는 글자로 둡니다.
+    return [int(t) if t.isdecimal() else t.lower() for t in re.split(r"(\d+)", path.name)]
 
 
 # 확장자는 대소문자를 가리지 않습니다. (.JPG, .Png 도 포함)
@@ -92,8 +123,7 @@ skipped = 0
 print(f"{img_dir.name} 폴더의 사진 {len(img_list)}장을 분류합니다. 모델 출력 순서: [{', '.join(labels)}]")
 for img_path in img_list:
     try:
-        # convert("RGB"): 투명 배경 PNG(RGBA)나 흑백 사진도 색이 3개(RGB)인 사진으로 맞춥니다.
-        image = Image.open(img_path).convert("RGB")
+        image = open_rgb(img_path)
     except (UnidentifiedImageError, OSError):
         print(f"{img_path.name} → 건너뜀 (사진으로 읽을 수 없는 파일입니다)")
         skipped += 1
