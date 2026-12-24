@@ -13,6 +13,7 @@ import unicodedata
 import unittest
 from datetime import datetime
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
@@ -91,8 +92,21 @@ class PhotoTest(TempFolder):
             with self.assertRaisesRegex(fruit_tools.PhotoError, reason, msg=name):
                 fruit_tools.open_rgb(self.write(name, data))
 
+    def test_no_permission(self):
+        # 다른 프로그램이 잠근 파일처럼, 있는데 열 수 없는 사진입니다. (관리자로 실행해도 확인되게 흉내 냅니다)
+        photo = self.save("잠긴사진.jpg", Image.new("RGB", (4, 4)))
+        with mock.patch("builtins.open", side_effect=PermissionError(13, "Permission denied")):
+            with self.assertRaisesRegex(fruit_tools.PhotoError, "열 권한이 없는"):
+                fruit_tools.open_rgb(photo)
+            self.assertFalse(fruit_tools.is_heic(photo))
+
 
 class FolderTest(TempFolder):
+    def test_folder_without_permission(self):
+        with mock.patch.object(Path, "iterdir", side_effect=PermissionError(13, "Permission denied")):
+            with self.assertRaisesRegex(SystemExit, "폴더를 열 수 없습니다"):
+                fruit_tools.list_photos(self.dir)
+
     def test_find_decomposed_names(self):
         try:
             self.save(f"{NFD_APPLE}/{NFD_APPLE} (1).png", Image.new("RGB", (4, 4)))
@@ -126,6 +140,10 @@ class LabelTest(TempFolder):
     def test_same_name_stops(self):
         with self.assertRaisesRegex(SystemExit, "같은 이름이 두 번 이상 있습니다: 과일"):
             self.read("0 과일\n1 과일\n")
+
+    def test_empty_stops(self):
+        with self.assertRaisesRegex(SystemExit, "이름이 없습니다"):
+            self.read("\n \n")
 
     def test_match_folder(self):
         labels = ["사과", "사과나무", "Apple"]
@@ -213,12 +231,14 @@ class ProgramTest(TempFolder):
             (self.dir / target).parent.mkdir(exist_ok=True)
             shutil.copy(ROOT / source, self.dir / target)
         self.write("사과/망가진.jpg", b"x")
+        for i in range(40):  # 묶음(32장) 경계를 넘어도 사진과 답이 어긋나지 않아야 합니다.
+            shutil.copy(ROOT / f"오렌지사진/오렌지 ({i % 10 + 1}).jpg", self.dir / f"오렌지 모음/{i}.jpg")
         code, out, err = run("main37-3.py", self.dir)
         saved = [Path(p) for p in re.findall(r": (.+\.(?:csv|html))$", out, re.M)]
         for path in saved:
             self.addCleanup(path.unlink)
         self.assertEqual((code, err, len(saved)), (0, "", 2), out)
-        self.assertIn("정답률 66.6% (3장 중 2장 맞힘)", out)
+        self.assertIn("정답률 97.6% (43장 중 42장 맞힘)", out)
         self.assertIn("틀린 사진: 1장\n  사과/나.jpg  정답 사과, 모델 답 오렌지", out)
         self.assertIn("모름 폴더: 모델이 아는 이름(사과, 오렌지)으로 시작하지 않습니다.", out)
         self.assertIn("사과/망가진.jpg: 사진으로 읽을 수 없는 파일입니다", out)

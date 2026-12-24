@@ -6,8 +6,8 @@
 import sys
 from datetime import datetime
 
-from fruit_tools import (PhotoError, base_dir, check_model_files, find_path, list_photos, load_model,
-                         match_label, natural_key, nfc, open_rgb, read_labels, tie_note)
+from fruit_tools import (PhotoError, base_dir, check_model_files, find_path, list_folder, list_photos,
+                         load_model, match_label, nfc, open_rgb, read_labels, tie_note)
 from fruit_report import LOW, count_table, pad, save_csv, save_html, thumbnail
 from PIL import Image, ImageOps
 import numpy as np
@@ -21,7 +21,7 @@ if len(sys.argv) > 1:
     test_dir = find_path(sys.argv[1])
     if not test_dir.is_dir():
         sys.exit(f"시험 사진 폴더를 찾을 수 없습니다: {nfc(test_dir)}")
-    folders = sorted((p for p in test_dir.iterdir() if p.is_dir() and not p.name.startswith(".")), key=natural_key)
+    _, folders = list_folder(test_dir)
     loose, _ = list_photos(test_dir)
     if loose:
         left_out.append(f"하위 폴더에 넣지 않은 사진 {len(loose)}장: 정답을 알 수 없습니다.")

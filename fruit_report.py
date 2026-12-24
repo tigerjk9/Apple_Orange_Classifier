@@ -91,7 +91,7 @@ h3, .empty { background: var(--wood); padding: 5px 14px; font-size: 16px; font-w
 .tag { display: block; background: var(--wrong); color: #fff; padding: 6px 8px 6px 28px; font-weight: 800; font-size: 15px; line-height: 1.35;
   position: relative; word-break: keep-all; overflow-wrap: anywhere; }
 .tag::before { content: ""; position: absolute; left: 10px; top: 12px; width: 9px; height: 9px; border-radius: 50%; background: var(--paper); }
-.miss img { outline: 4px solid var(--wrong); outline-offset: -4px; }
+.miss { border: 4px solid var(--wrong); outline: 3px solid var(--paper); }
 .left { padding: 28px 0 0; } .left h2 { font-size: 20px; letter-spacing: 0; } .left ul { padding-left: 20px; }
 footer { padding-top: 40px; padding-bottom: 32px; font-size: 14px; color: var(--soft); }
 footer a { color: inherit; display: inline-block; padding: 12px 4px; }
@@ -102,8 +102,9 @@ a:focus-visible, .scroll:focus-visible { outline: 3px solid var(--ink); outline-
   body { background: none; font-size: 11pt; } main, footer { padding: 0; max-width: none; }
   .crates { display: block; } .crate { background: none; border: 2px solid var(--ink); padding: 0; margin-bottom: 8mm; }
   .board { background: none; margin: 0; border-bottom: 2px solid var(--ink); } .board::before, .board::after { display: none; }
-  h3, .empty { background: none; } .board, h3 { break-after: avoid; } .photos li, .left { break-inside: avoid; }
-  .photos { grid-template-columns: repeat(6, 1fr); gap: 4mm; } .photos figcaption { background: none; padding: 1mm 0; font-size: 9pt; }
+  h3, .empty { background: none; } .board, h2, h3 { break-after: avoid; } .board, .photos li, .left { break-inside: avoid; }
+  .scroll { overflow: visible; } th, td { padding: 1mm 1.5mm; font-size: 9pt; min-width: 0; white-space: normal; } td { white-space: nowrap; } tr { break-inside: avoid; }
+  .photos { display: block; padding: 3mm; } .photos li { display: inline-block; vertical-align: top; width: 15%; margin: 0 1% 4mm 0; } .photos figcaption { background: none; padding: 1mm 0; font-size: 9pt; }
   .tag { background: none; color: var(--wrong); border: 2px solid var(--wrong); padding: 1mm; } .tag::before { display: none; }
 }
 """

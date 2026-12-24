@@ -93,16 +93,24 @@ def natural_key(path):
     return [int(t) if t.isdecimal() else t.lower() for t in re.split(r"(\d+)", nfc(path.name))], path.name
 
 
+def list_folder(folder):
+    """폴더 안의 파일 목록과 하위 폴더 목록을 이름 순서로 돌려줍니다. '.' 으로 시작하는 숨은 폴더는 뺍니다."""
+    try:
+        items = sorted(folder.iterdir(), key=natural_key)
+        return [p for p in items if p.is_file()], [p for p in items if p.is_dir() and not p.name.startswith(".")]
+    except OSError as e:
+        sys.exit(f"폴더를 열 수 없습니다: {nfc(folder)}\n이 폴더를 볼 권한이 있는지 확인해 주세요. ({e.strerror})")
+
+
 def list_photos(folder):
     """폴더 안의 사진 목록과, 분류하지 않고 남긴 것을 알리는 한 줄(없으면 빈 글)을 돌려줍니다."""
-    items = [p for p in folder.iterdir() if not (p.is_dir() and p.name.startswith("."))]
+    files, folders = list_folder(folder)
     # 확장자는 대소문자를 가리지 않습니다. (.JPG, .Png 도 포함)
-    photos = sorted((p for p in items if p.is_file() and p.suffix.lower() in PHOTO_TYPES), key=natural_key)
-    folders = sum(p.is_dir() for p in items)
-    others = [p.suffix.lower()[1:] for p in items if p.is_file() and p.suffix.lower() in OTHER_TYPES]
+    photos = [p for p in files if p.suffix.lower() in PHOTO_TYPES]
+    others = [p.suffix.lower()[1:] for p in files if p.suffix.lower() in OTHER_TYPES]
     left_out = []
     if folders:
-        left_out.append(f"하위 폴더 {folders}개")
+        left_out.append(f"하위 폴더 {len(folders)}개")
     if others:
         left_out.append(f"읽지 않는 형식의 그림 {len(others)}장({', '.join(sorted(set(others)))})")
     line = "분류하지 않고 남긴 것: " + ", ".join(left_out) if left_out else ""
@@ -125,8 +133,11 @@ def is_heic(path):
     """확장자를 jpg 로 바꿔 놓은 아이폰 사진도 있어서, 파일 앞부분까지 봅니다."""
     if path.suffix.lower() in (".heic", ".heif"):
         return True
-    with open(path, "rb") as f:
-        head = f.read(12)
+    try:
+        with open(path, "rb") as f:
+            head = f.read(12)
+    except OSError:
+        return False
     return head[4:8] == b"ftyp" and head[8:12] in (b"heic", b"heix", b"hevc", b"mif1", b"msf1")
 
 
@@ -140,8 +151,10 @@ def open_rgb(path):
         # 압축을 풀면 컴퓨터가 멈출 만큼 커지는 파일을 Pillow 가 막아 준 것입니다. 이 제한은 풀지 않습니다.
         raise PhotoError("사진이 너무 큽니다. 크기를 줄여 주세요",
                          "가로×세로가 약 1억 7천만 화소를 넘는 사진은 읽지 않습니다.") from None
+    except PermissionError:
+        raise PhotoError("열 권한이 없는 파일입니다", "다른 프로그램에서 열려 있으면 닫고, 파일을 읽을 권한이 있는지 확인해 주세요.") from None
     except (UnidentifiedImageError, OSError, SyntaxError, ValueError, EOFError):
-        if path.stat().st_size and is_heic(path):
+        if is_heic(path):
             raise PhotoError("아이폰 사진 형식인 heic 는 읽을 수 없습니다", "jpg 로 바꿔 저장한 뒤 다시 실행해 주세요.") from None
         raise PhotoError("사진으로 읽을 수 없는 파일입니다", "jpg, png 같은 그림 파일인지 확인해 주세요.") from None
 
@@ -200,6 +213,9 @@ def read_labels(path=labels_path):
                      "메모장에서 열어 인코딩을 'UTF-8' 로 골라 다시 저장해 주세요.")
     # "0 사과 " 같은 줄에서 앞의 번호와 공백을 떼고 이름("사과")만 남깁니다. 번호가 없는 "빨간 사과" 는 그대로 둡니다.
     labels = [re.sub(r"^[0-9]+\s+", "", nfc(line).strip()) for line in text.splitlines() if line.strip()]
+    if not labels:
+        sys.exit(f"labels.txt 에 이름이 없습니다: {path}\n"
+                 "티처블 머신에서 받은 labels.txt 로 다시 바꿔 넣어 주세요.")
     same = sorted({name for name in labels if labels.count(name) > 1})
     if same:
         sys.exit(f"labels.txt 에 같은 이름이 두 번 이상 있습니다: {', '.join(same)}\n"
